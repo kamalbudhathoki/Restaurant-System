@@ -1,0 +1,75 @@
+// This is the Prisma schema file
+// It defines our database tables (models)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// User model - stores admin and staff accounts
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String   // hashed password
+  role      String   @default("STAFF") // "ADMIN" or "STAFF"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[] // one user can create many orders
+}
+
+// Order model - a customer's order
+model Order {
+  id          String   @id @default(cuid())
+  tableNumber Int
+  status      String   @default("PENDING") // PENDING, PREPARING, READY, SERVED, CANCELLED
+  totalPrice  Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy   User       @relation(fields: [createdById], references: [id])
+  createdById String
+
+  items OrderItem[] // one order has many items
+}
+
+// OrderItem - each item inside an order
+model OrderItem {
+  id       String @id @default(cuid())
+  quantity Int
+  price    Float  // price at time of order
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId String
+}
+
+// MenuItem - items on the menu (also linked to inventory)
+model MenuItem {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  category    String  // e.g. "Burger", "Drink", "Dessert"
+  isAvailable Boolean @default(true)
+
+  orderItems OrderItem[]
+  inventory  Inventory?
+}
+
+// Inventory - tracks stock for each menu item
+model Inventory {
+  id            String   @id @default(cuid())
+  quantity      Int      @default(0)
+  lowStockAlert Int      @default(10) // alert when stock falls below this
+  updatedAt     DateTime @updatedAt
+
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId String   @unique // one inventory record per menu item
+}
